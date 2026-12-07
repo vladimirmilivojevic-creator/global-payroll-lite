@@ -109,10 +109,10 @@ Every change writes an audit event in the same transaction. A database trigger r
 
 ```mermaid
 flowchart LR
-  browser([Browser]) -->|HTTPS| web["React 19 + Vite SPA<br/>TanStack Query · React Router<br/><i>Vercel CDN</i>"]
-  web -->|"REST + JWT (Bearer)"| api["Express 5 API · TypeScript<br/>Zod validation · RBAC<br/><i>Vercel Function, Frankfurt</i>"]
-  api -->|"SQL in transactions<br/>(node-postgres)"| db[("PostgreSQL<br/><i>Neon, Frankfurt</i>")]
-  api -.->|"tests and local dev"| pglite[("PGlite<br/>Postgres in WebAssembly")]
+  browser([Browser]) -->|HTTPS| web["React 19 SPA<br/>Vite, TanStack Query<br/>Vercel CDN"]
+  web -->|"REST + JWT"| api["Express 5 API<br/>Zod, JWT, roles<br/>Vercel, Frankfurt"]
+  api -->|"SQL in transactions"| db[("PostgreSQL<br/>Neon, Frankfurt")]
+  api -.->|"local dev and tests"| pglite[("PGlite<br/>Postgres in WASM")]
 ```
 
 The API has no ORM: queries are plain SQL behind a two-method interface (`query`, `transaction`). The same SQL runs on PostgreSQL in production and CI, and on [PGlite](https://pglite.dev) (Postgres compiled to WebAssembly) for local development and fast tests, so nobody needs Docker or a database install to run the project.
@@ -199,11 +199,11 @@ Errors are JSON: `400` with per-field Zod issues, `401`/`403` for auth, `404`, `
 
 ```mermaid
 flowchart LR
-  push([git push]) --> api["API job<br/>ESLint · Prettier · tsc<br/>Vitest on PostgreSQL 17<br/>coverage ≥ 85%"]
-  push --> web["Web job<br/>ESLint · Prettier · tsc<br/>component + hook tests · build"]
-  api --> e2e["E2E job<br/>Playwright: API + PostgreSQL + built SPA"]
+  push([git push]) --> api["API job<br/>ESLint, Prettier, tsc<br/>Vitest on PostgreSQL 17<br/>coverage 85% or more"]
+  push --> web["Web job<br/>ESLint, Prettier, tsc<br/>component tests, build"]
+  api --> e2e["E2E job<br/>Playwright<br/>API + PostgreSQL + SPA"]
   web --> e2e
-  api --> docker["Docker job<br/>compose build · up --wait<br/>smoke test /health, login, SPA"]
+  api --> docker["Docker job<br/>compose build, up --wait<br/>smoke test"]
   web --> docker
 ```
 
