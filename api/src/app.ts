@@ -1,6 +1,6 @@
 import cors from "cors";
-import express, { type Express } from "express";
-import helmet from "helmet";
+import express, { type Express, type RequestHandler } from "express";
+import * as helmetPackage from "helmet";
 import { requireAuth } from "./auth.js";
 import { loadConfig, type Config } from "./config.js";
 import { dbFromConfig, type Db } from "./db.js";
@@ -13,6 +13,14 @@ import { portalRouter } from "./routes/portal.js";
 import { runsRouter } from "./routes/runs.js";
 import { workersRouter } from "./routes/workers.js";
 import { seedIfEmpty } from "./seed.js";
+
+// helmet ships separate ESM and CommonJS builds. Depending on how the importing file is compiled
+// (Vercel type-checks it differently from tsc), `.default` is either the factory or the CommonJS
+// module object whose own `.default` is the factory. Accept both.
+type HelmetFactory = () => RequestHandler;
+const helmetExport = (helmetPackage as unknown as { default: HelmetFactory | { default: HelmetFactory } })
+  .default;
+const helmet: HelmetFactory = typeof helmetExport === "function" ? helmetExport : helmetExport.default;
 
 export function createApp(db: Db, config: Config): Express {
   const app = express();
