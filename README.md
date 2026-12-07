@@ -199,11 +199,11 @@ Errors are JSON: `400` with per-field Zod issues, `401`/`403` for auth, `404`, `
 
 ```mermaid
 flowchart LR
-  push([git push]) --> api["API job<br/>ESLint, Prettier, tsc<br/>Vitest on PostgreSQL 17<br/>coverage 85% or more"]
-  push --> web["Web job<br/>ESLint, Prettier, tsc<br/>component tests, build"]
-  api --> e2e["E2E job<br/>Playwright<br/>API + PostgreSQL + SPA"]
+  push([git push]) --> api["API job<br/>lint + types<br/>Vitest on PG 17<br/>coverage 85%+"]
+  push --> web["Web job<br/>lint + types<br/>RTL tests<br/>Vite build"]
+  api --> e2e["E2E job<br/>Playwright<br/>API + PG + SPA"]
   web --> e2e
-  api --> docker["Docker job<br/>compose build, up --wait<br/>smoke test"]
+  api --> docker["Docker job<br/>compose build<br/>smoke test"]
   web --> docker
 ```
 
