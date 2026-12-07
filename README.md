@@ -10,7 +10,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17%20%7C%2018-4169E1?logo=postgresql&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod-4-3E67B1?logo=zod&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-e2e-2EAD33?logo=playwright&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
@@ -19,6 +19,12 @@
 ### [▶ Open the live demo](https://global-payroll-lite.vercel.app)
 
 [API health](https://global-payroll-lite-api.vercel.app/health) · [How it works](#how-it-works) · [API overview](#api-overview) · [Run it locally](#run-locally)
+
+<br>
+
+<img src="docs/demo.gif" width="960" alt="Approve an invoice, create a EUR payroll run, submit it, approve it as a second person, pay it out, then a PLN run blocked by a missing document and the audit log">
+
+<sub>Recorded from the live demo: invoice approval → payroll run → four-eyes approval → idempotent payout → a run blocked by a country rule → audit log.</sub>
 
 </div>
 
@@ -84,6 +90,19 @@ Every change writes an audit event in the same transaction. A database trigger r
 </tr>
 </table>
 
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/dashboard.png" alt="Dashboard with paid payroll cost per month, last paid month by currency with the locked rates, team by country and reference exchange rates"><br><sub><b>Dashboard</b>: paid cost per month (window function), last paid month per currency with the locked rate</sub></td>
+<td width="50%"><img src="docs/screenshots/run-blocked.png" alt="PLN payroll run blocked by a missing PESEL document"><br><sub><b>Country rule check</b>: the PLN run cannot be submitted until Katarzyna's PESEL number is received</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/run-paid.png" alt="Paid EUR payroll run with a payout reference per line and the run history"><br><sub><b>Paid run</b>: prorated salary, invoices, a payout reference per line and who did what</sub></td>
+<td width="50%"><img src="docs/screenshots/audit-log.png" alt="Append-only audit log with run created, submitted, approved and paid events"><br><sub><b>Audit log</b>: written in the same transaction as every change, append-only</sub></td>
+</tr>
+</table>
+
 ## How it works
 
 ### Architecture
@@ -145,7 +164,7 @@ Every employee also needs a signed contract, an ID document and bank details; ev
 | --- | --- |
 | Frontend | React 19 (function components, hooks), TypeScript, Vite 8, React Router, TanStack Query |
 | Backend | Node.js 22, Express 5, TypeScript, Zod 4, JWT (HS256), bcrypt, Helmet, CORS |
-| Database | PostgreSQL 17 (Neon in production), plain SQL with `node-postgres`, PGlite for local dev and tests |
+| Database | PostgreSQL (17 in CI and Docker, 18 on Neon in production), plain SQL with `node-postgres`, PGlite for local dev and tests |
 | Testing | Vitest, Supertest, React Testing Library, Playwright |
 | Quality | ESLint (typescript-eslint, react-hooks), Prettier, `tsc --noEmit`, coverage thresholds |
 | Delivery | Docker (multi-stage builds, nginx), Docker Compose, GitHub Actions, Vercel |
@@ -243,6 +262,7 @@ docker compose up --build    # web on http://localhost:8080, API on http://local
 - **Defence in depth for money.** The API checks status and roles, the run row is locked, `payouts.line_id` is `UNIQUE`, and the four-eyes rule is also a `CHECK` constraint. A bug in one layer cannot pay twice.
 - **Rate stored with the run.** A run is a financial record: it keeps the rate it was calculated with. Recalculating a draft re-reads invoices but keeps the locked rate.
 - **PGlite for tests.** Real Postgres semantics (triggers, `FOR UPDATE`, partial indexes) without Docker on the developer machine. CI runs the same suite on a PostgreSQL container, plus the concurrency test that needs real connections.
+- **A race in the tests, found by CI.** The first CI run failed in Playwright while the same tests passed locally. The login helper clicked a demo account and the next line opened the run page with `page.goto()`. On the slower runner the reload happened before the token was stored, so the approver landed on the login page and "Approve run" never appeared. The fix was to wait for state (the "Log out" button) instead of assuming timing ([commit](https://github.com/vladimirmilivojevic-creator/global-payroll-lite/commit/ac52f86)).
 
 ## Roadmap
 
