@@ -109,7 +109,7 @@ Every change writes an audit event in the same transaction. A database trigger r
 
 ```mermaid
 flowchart LR
-  browser([Browser]) -->|HTTPS| web["React 19 SPA<br/>Vite, TanStack Query<br/>Vercel CDN"]
+  browser([Browser]) -->|HTTPS| web["React 19 + Vite<br/>TanStack Query<br/>Vercel CDN"]
   web -->|"REST + JWT"| api["Express 5 API<br/>Zod, JWT, roles<br/>Vercel, Frankfurt"]
   api -->|"SQL in transactions"| db[("PostgreSQL<br/>Neon, Frankfurt")]
   api -.->|"local dev and tests"| pglite[("PGlite<br/>Postgres in WASM")]
