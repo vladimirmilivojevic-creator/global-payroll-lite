@@ -17,6 +17,8 @@ test.beforeEach(async ({ request }) => {
 async function loginAs(page: Page, role: "Payroll admin" | "Finance approver" | "Contractor") {
   await page.goto("/login");
   await page.getByRole("button", { name: `Log in as ${role}` }).click();
+  // Wait until the token is stored: a page.goto() before that would land on the login page again.
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 }
 
 async function logout(page: Page) {
