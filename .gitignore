@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Test artifacts
+test-results/
+playwright-report/
+blob-report/
+
+# Local data and secrets
+.env
+.env.*
+!.env.example
+.pglite/
+*.log
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.vercel
