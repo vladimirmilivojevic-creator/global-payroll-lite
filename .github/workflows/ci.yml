@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Shared by the jobs that start a PostgreSQL service container.
+  TEST_DATABASE_URL: postgres://payroll:payroll@localhost:5432/payroll_test
+
+jobs:
+  api:
+    name: API · lint, typecheck, tests on PostgreSQL
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: payroll
+          POSTGRES_PASSWORD: payroll
+          POSTGRES_DB: payroll_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Tests with coverage (PostgreSQL, includes the parallel payout test)
+        run: npm run test:coverage
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Coverage summary
+        if: always()
+        run: |
+          node -e "const c=require('./coverage/coverage-summary.json').total; console.log('| Metric | Coverage |\n|---|---|\n' + ['lines','statements','functions','branches'].map(k => '| ' + k + ' | ' + c[k].pct + '% |').join('\n'))" >> "$GITHUB_STEP_SUMMARY"
+
+  web:
+    name: Web · lint, typecheck, component tests, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx vite build
+
+  e2e:
+    name: End-to-end · Playwright against API + PostgreSQL
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: payroll
+          POSTGRES_PASSWORD: payroll
+          POSTGRES_DB: payroll_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+      - run: npm ci
+        working-directory: api
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npx playwright test
+        working-directory: web
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 7
+
+  docker:
+    name: Docker · build images and smoke-test the stack
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build
+      - name: Start PostgreSQL, API and web, wait for health checks
+        run: docker compose up -d --wait
+      - name: Smoke test
+        run: |
+          curl --fail --silent http://localhost:4000/health
+          curl --fail --silent http://localhost:8080/ | grep -q "Global Payroll Lite"
+          curl --fail --silent -X POST http://localhost:4000/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"maja.huber@alpine-robotics.example","password":"demo1234"}' | grep -q token
+      - if: always()
+        run: docker compose logs api
+      - if: always()
+        run: docker compose down -v
